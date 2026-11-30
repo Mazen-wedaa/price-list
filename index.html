@@ -361,6 +361,19 @@ const mergeRow=r=>{if(r.deleted)IX.delete(r.id);else IX.set(r.id,{id:r.id,name:r
 const commit=()=>{D.items=[...IX.values()];sortItems();persist();render();status()};
 
 /* pull everything that changed since the last sync (a small overlap guards against late commits) */
+async function loadJSONFallback(){
+  if(IX.size||D.items.length)return false;
+  try{
+    const r=await fetch('prices.json',{cache:'no-store'});
+    if(!r.ok)return false;
+    const n=clean(await r.json());
+    if(!n.items.length)return false;
+    D.items=n.items;D.cur=n.cur;D.updated=n.updated;
+    $('#cur').value=D.cur;render();status();
+    bar('تعرض الآن نسخة الأسعار من GitHub. ارفع prices.json إلى قاعدة البيانات لتفعيل المزامنة المشتركة.');
+    return true;
+  }catch(_){return false}
+}
 async function pull(manual){
   lastPull=Date.now();
   try{
@@ -371,9 +384,13 @@ async function pull(manual){
       if(error)throw error;
       data.forEach(r=>{mergeRow(r);if(r.updated_at>max)max=r.updated_at});
       if(data.length<1000)break;off+=1000}
+    if(!IX.size&&await loadJSONFallback()){live();if(manual)toast('تم تحميل الأسعار من ملف GitHub');return}
     D.sync=max;D.updated=new Date().toISOString();commit();live();
     if(manual)toast('تم التحديث');
-  }catch(e){if(manual)toast(navigator.onLine?'تعذر الاتصال بقاعدة البيانات':'لا يوجد اتصال بالإنترنت')}
+  }catch(e){
+    const fallback=await loadJSONFallback();
+    if(manual)toast(fallback?'تم تحميل الأسعار من ملف GitHub':(navigator.onLine?'تعذر الاتصال بقاعدة البيانات':'لا يوجد اتصال بالإنترنت'));
+  }
 }
 /* live push: every change made anywhere arrives here within a moment */
 async function live(){
