@@ -384,7 +384,7 @@ async function pull(manual){
       if(error)throw error;
       data.forEach(r=>{mergeRow(r);if(r.updated_at>max)max=r.updated_at});
       if(data.length<1000)break;off+=1000}
-    if(!IX.size&&await loadJSONFallback()){live();if(manual)toast('تم تحميل الأسعار من ملف GitHub');return}
+    if(!IX.size&&await loadJSONFallback()){if(manual)toast('تم تحميل الأسعار من ملف GitHub');return}
     D.sync=max;D.updated=new Date().toISOString();commit();live();
     if(manual)toast('تم التحديث');
   }catch(e){
